@@ -1,0 +1,37 @@
+variable "resource_group_name" {
+  description = "Name of the Azure resource group for IncidentInsight."
+  type        = string
+  default     = "rg-incidentinsight"
+}
+
+variable "location" {
+  description = "Azure region where the project resources will be created."
+  type        = string
+  default     = "westeurope"
+}
+
+variable "storage_account_name" {
+  description = "Globally unique storage account name: 3-24 lowercase letters and numbers."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z0-9]{3,24}$", var.storage_account_name))
+    error_message = "Use 3-24 lowercase letters and numbers only."
+  }
+}
+
+variable "admin_cidr" {
+  description = "Your public IPv4 address in CIDR format, for example 203.0.113.10/32."
+  type        = string
+
+  validation {
+    condition     = can(cidrnetmask(var.admin_cidr)) && endswith(var.admin_cidr, "/32")
+    error_message = "Enter one public IPv4 address ending in /32."
+  }
+}
+
+variable "ssh_public_key_path" {
+  description = "Path to the SSH public key used for the API VM."
+  type        = string
+  default     = "~/.ssh/incidentinsight_azure.pub"
+}

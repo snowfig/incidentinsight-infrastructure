@@ -1,0 +1,69 @@
+---
+- name: Deploy the IncidentInsight API prototype
+  hosts: api
+  become: true
+
+  vars:
+    app_dir: /opt/incidentinsight
+    local_app_dir: "{{ playbook_dir }}/../../incidentinsight-application"
+
+  tasks:
+    - name: Create the application directory
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: azureuser
+        group: azureuser
+        mode: "0755"
+
+    - name: Copy the API files
+      ansible.builtin.copy:
+        src: "{{ local_app_dir }}/api/"
+        dest: "{{ app_dir }}/api/"
+        owner: azureuser
+        group: azureuser
+        mode: preserve
+      notify: Restart API
+
+    - name: Install API dependencies
+      ansible.builtin.pip:
+        requirements: "{{ app_dir }}/api/requirements.txt"
+        virtualenv: "{{ app_dir }}/.venv"
+        virtualenv_command: python3 -m venv
+      notify: Restart API
+
+    - name: Configure the API service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/incidentinsight-api.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=IncidentInsight API
+          After=network.target
+
+          [Service]
+          User=azureuser
+          Group=azureuser
+          WorkingDirectory={{ app_dir }}
+          Environment=AZURE_STORAGE_ACCOUNT=snowfig0977811
+          Environment=AZURE_STORAGE_CONTAINER=incident-reports
+          ExecStart={{ app_dir }}/.venv/bin/uvicorn api.app:app --host 127.0.0.1 --port 8001
+          Restart=on-failure
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart API
+
+    - name: Start and enable the API service
+      ansible.builtin.systemd:
+        name: incidentinsight-api
+        enabled: true
+        state: started
+        daemon_reload: true
+
+  handlers:
+    - name: Restart API
+      ansible.builtin.systemd:
+        name: incidentinsight-api
+        state: restarted
+        daemon_reload: true
