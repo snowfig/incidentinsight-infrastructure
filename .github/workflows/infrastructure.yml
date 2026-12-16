@@ -6,6 +6,10 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: incidentinsight-terraform
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -81,7 +85,31 @@ jobs:
       - name: Initialize remote backend
         run: terraform init -input=false
 
-      - name: Plan infrastructure changes
-        run: terraform plan -input=false -no-color
+      - name: Create Terraform plan
+        run: terraform plan -input=false -no-color -out=tfplan
 
+      - name: Check for deletion or replacemants 
+        run: |
+          terraform show -json tfplan | python3 -c '
+          import json, sys
+
+          plan = json.load(sys.stdin)
+          changes = plan.get("resource_changes", [])
+          blocked = [
+              item["address"]
+              for item in changes
+              if "delete" in item["change"]["actions"]
+          ]
+
+          if blocked:
+              print("Deployment stopped: the plan includes deletion or replacement:")
+              for address in blocked:
+                  print(f"  - {address}")
+              sys.exit(1)
+
+          print("No resource deletions or replacemants found")
+          '
+          
+      - name: Apply terraform plan
+        run: terraform apply -input=false -no-color tfplan
   
