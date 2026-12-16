@@ -32,3 +32,56 @@ jobs:
 
       - name: Validate configuration
         run: terraform validate
+
+  plan:
+    needs: validate
+    if: github.repository == 'snowfig/incidentinsight-infrastructure'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_storage_account_name: ${{ vars.TF_STORAGE_ACCOUNT_NAME }}
+      TF_VAR_admin_cidr: ${{ vars.TF_ADMIN_CIDR }}
+      TF_VAR_location: ${{ vars.TF_LOCATION }}
+      TF_VAR_ssh_public_key_path: /tmp/incidentinsight_azure.pub
+
+    defaults:
+      run:
+        working-directory: terraform
+
+    steps:
+      - name: Check out infrastructure code
+        uses: actions/checkout@v4
+
+      - name: Sign in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Prepare SSH public key
+        env:
+          SSH_PUBLIC_KEY: ${{ vars.TF_SSH_PUBLIC_KEY }}
+        run: |
+          test -n "$SSH_PUBLIC_KEY"
+          printf '%s\n' "$SSH_PUBLIC_KEY" > "$TF_VAR_ssh_public_key_path"
+
+      - name: Initialize remote backend
+        run: terraform init -input=false
+
+      - name: Plan infrastructure changes
+        run: terraform plan -input=false -no-color
+
+  
