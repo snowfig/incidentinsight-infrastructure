@@ -1,3 +1,5 @@
+# Trusted-service bypass is disabled intentionally; the API uses its allowed subnet.
+#trivy:ignore:AVD-AZU-0010
 resource "azurerm_storage_account" "reports" {
   name                     = var.storage_account_name
   resource_group_name      = azurerm_resource_group.project.name
