@@ -47,7 +47,7 @@
           WorkingDirectory={{ app_dir }}
           Environment=AZURE_STORAGE_ACCOUNT=snowfig0977811
           Environment=AZURE_STORAGE_CONTAINER=incident-reports
-          ExecStart={{ app_dir }}/.venv/bin/uvicorn api.app:app --host 127.0.0.1 --port 8001
+          ExecStart={{ app_dir }}/.venv/bin/uvicorn api.app:app --host 0.0.0.0 --port 8001
           Restart=on-failure
 
           [Install]
