@@ -122,6 +122,5 @@ jobs:
           '
           
       - name: Apply terraform plan
-        if: false
         run: terraform apply -input=false -no-color tfplan
   
