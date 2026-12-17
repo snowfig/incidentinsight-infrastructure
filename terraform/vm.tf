@@ -51,6 +51,18 @@ resource "azurerm_network_security_group" "api" {
   }
 
   security_rule {
+    name                       = "Allow-Load-Balancer-Probe"
+    priority                   = 115
+    direction                  = "Inbound"
+    access                     = "Allow"
+    protocol                   = "Tcp"
+    source_port_range          = "*"
+    destination_port_range     = "8001"
+    source_address_prefix      = "AzureLoadBalancer"
+    destination_address_prefix = "*"
+  }
+
+  security_rule {
     name                       = "Deny-API-From-Other-Sources"
     priority                   = 120
     direction                  = "Inbound"
@@ -122,3 +134,5 @@ output "api_public_ip" {
   description = "Public IP address used to administer the API VM."
   value       = azurerm_public_ip.api.ip_address
 }
+
+
