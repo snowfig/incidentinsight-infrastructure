@@ -1,0 +1,4 @@
+[submodule "APP"]
+	path = APP
+	url = https://github.com/snowfig/incidentinsight-application.git
+	branch = main

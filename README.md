@@ -1,9 +1,12 @@
 # IncidentInsight Infrastructure
 
-## Application repository
+## Application submodule
 
-The IncidentInsight web application and API are maintained separately:
+The `APP` submodule links to a specific version of the separate
+IncidentInsight application repository.
 
-https://github.com/snowfig/incidentinsight-application
+After cloning this repository, initialize the application with:
 
-The application repository must be accessible to the reviewer.
+git submodule update --init --recursive
+
+The reviewer needs access to the application repository.
