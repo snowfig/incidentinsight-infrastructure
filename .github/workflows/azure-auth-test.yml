@@ -39,3 +39,13 @@ jobs:
       - name: List managed resources
         working-directory: terraform
         run: terraform state list
+        
+      - name: Test access to new state container
+        run: |
+          az storage blob list \
+            --account-name snowfig0977811tfstate \
+            --container-name terraform-state \
+            --auth-mode login \
+            --query "[].name" \
+            --output table
+
