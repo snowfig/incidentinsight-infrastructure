@@ -57,3 +57,18 @@ variable "network_config" {
     api_private_ip  = string
   })
 }
+
+variable "resource_names" {
+  description = "Names of the project's Azure resources."
+
+  type = object({
+    vnet           = string
+    api_subnet     = string
+    website_subnet = string
+    api_public_ip  = string
+    api_nsg        = string
+    api_nic        = string
+    api_vm         = string
+    website_plan   = string
+  })
+}

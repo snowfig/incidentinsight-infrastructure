@@ -1,5 +1,5 @@
 resource "azurerm_service_plan" "website" {
-  name                = "asp-incidentinsight-web"
+  name                = var.resource_names.website_plan
   resource_group_name = azurerm_resource_group.project.name
   location            = "belgiumcentral"
 
@@ -31,7 +31,7 @@ resource "azurerm_linux_web_app" "website" {
 }
 
 resource "azurerm_subnet" "website_integration" {
-  name                 = "snet-website-integration"
+  name                 = var.resource_names.website_subnet
   resource_group_name  = azurerm_resource_group.project.name
   virtual_network_name = azurerm_virtual_network.project.name
   address_prefixes     = [var.network_config.web_subnet_cidr]

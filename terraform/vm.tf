@@ -1,12 +1,12 @@
 resource "azurerm_virtual_network" "project" {
-  name                = "vnet-incidentinsight"
+  name                = var.resource_names.vnet
   location            = "belgiumcentral"
   resource_group_name = azurerm_resource_group.project.name
   address_space       = [var.network_config.vnet_cidr]
 }
 
 resource "azurerm_subnet" "api" {
-  name                 = "snet-api"
+  name                 = var.resource_names.api_subnet
   resource_group_name  = azurerm_resource_group.project.name
   virtual_network_name = azurerm_virtual_network.project.name
   address_prefixes     = [var.network_config.api_subnet_cidr]
@@ -14,7 +14,7 @@ resource "azurerm_subnet" "api" {
 }
 
 resource "azurerm_public_ip" "api" {
-  name                = "pip-incidentinsight-api"
+  name                = var.resource_names.api_public_ip
   location            = "belgiumcentral"
   resource_group_name = azurerm_resource_group.project.name
   allocation_method   = "Static"
@@ -22,7 +22,7 @@ resource "azurerm_public_ip" "api" {
 }
 
 resource "azurerm_network_security_group" "api" {
-  name                = "nsg-incidentinsight-api"
+  name                = var.resource_names.api_nsg
   location            = "belgiumcentral"
   resource_group_name = azurerm_resource_group.project.name
 
@@ -64,7 +64,7 @@ resource "azurerm_network_security_group" "api" {
 }
 
 resource "azurerm_network_interface" "api" {
-  name                = "nic-incidentinsight-api"
+  name                = var.resource_names.api_nic
   location            = "belgiumcentral"
   resource_group_name = azurerm_resource_group.project.name
 
@@ -83,7 +83,7 @@ resource "azurerm_network_interface_security_group_association" "api" {
 }
 
 resource "azurerm_linux_virtual_machine" "api" {
-  name                = "vm-incidentinsight-api"
+  name                = var.resource_names.api_vm
   location            = "belgiumcentral"
   resource_group_name = azurerm_resource_group.project.name
   size                = "Standard_B2s_v2"
