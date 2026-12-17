@@ -70,6 +70,8 @@ jobs:
     steps:
       - name: Check out infrastructure code
         uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Sign in to Azure
         uses: azure/login@v2
@@ -124,4 +126,87 @@ jobs:
           
       - name: Apply terraform plan
         run: terraform apply -input=false -no-color tfplan
+
+      - name: Set up API on second VM if needed
+        working-directory: .
+        env:
+          RESOURCE_GROUP: ${{ secrets.TF_BACKEND_RESOURCE_GROUP }}
+          STORAGE_ACCOUNT: ${{ vars.TF_STORAGE_ACCOUNT_NAME }}
+        run: |
+          set -euo pipefail
+
+          VM_NAME="$(python3 -c '
+          import json, os
+          print(json.loads(os.environ["TF_VAR_resource_names"])["api_vm"] + "-2")
+          ')"
+
+          test -n "$RESOURCE_GROUP"
+          test -n "$STORAGE_ACCOUNT"
+          test -f APP/api/app.py
+
+          tar -czf /tmp/incidentinsight-setup.tar.gz \
+            ansible/setup-api.yml \
+            ansible/deploy-api.yml \
+            APP/api
+
+          cat > /tmp/incidentinsight-setup.sh <<'SCRIPT'
+          #!/bin/bash
+          set -euo pipefail
+
+          if systemctl cat incidentinsight-api >/dev/null 2>&1; then
+            echo "API_SERVICE_ALREADY_CONFIGURED"
+            exit 0
+          fi
+
+          export AZURE_STORAGE_ACCOUNT="$1"
+          WORK_DIR="$(mktemp -d)"
+          trap 'rm -rf "$WORK_DIR"' EXIT
+
+          base64 -d <<'ARCHIVE' | tar -xz -C "$WORK_DIR"
+          SCRIPT
+
+          base64 -w 0 /tmp/incidentinsight-setup.tar.gz \
+            >> /tmp/incidentinsight-setup.sh
+
+          cat >> /tmp/incidentinsight-setup.sh <<'SCRIPT'
+
+          ARCHIVE
+
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y ansible
+
+          printf '[api]\nlocalhost ansible_connection=local\n' \
+            > "$WORK_DIR/inventory.ini"
+
+          ansible-playbook -i "$WORK_DIR/inventory.ini" \
+            "$WORK_DIR/ansible/setup-api.yml"
+
+          ansible-playbook -i "$WORK_DIR/inventory.ini" \
+            "$WORK_DIR/ansible/deploy-api.yml"
+
+          systemctl is-active --quiet incidentinsight-api
+          echo "API_SETUP_SUCCEEDED"
+          SCRIPT
+
+          result="$(
+            az vm run-command invoke \
+              --resource-group "$RESOURCE_GROUP" \
+              --name "$VM_NAME" \
+              --command-id RunShellScript \
+              --scripts @/tmp/incidentinsight-setup.sh \
+              --parameters "$STORAGE_ACCOUNT" \
+              --query "value[0].message" \
+              --output tsv
+          )"
+
+          if [[ "$result" == *"API_SERVICE_ALREADY_CONFIGURED"* ]]; then
+            echo "Second VM is already configured; setup was skipped."
+          elif [[ "$result" == *"API_SETUP_SUCCEEDED"* ]]; then
+            echo "Second VM setup completed."
+          else
+            echo "::error::Second VM setup did not report success."
+            echo "$result"
+            exit 1
+          fi
   

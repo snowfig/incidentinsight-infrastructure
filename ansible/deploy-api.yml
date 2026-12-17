@@ -5,7 +5,7 @@
 
   vars:
     app_dir: /opt/incidentinsight
-    local_app_dir: "{{ playbook_dir }}/../../incidentinsight-application"
+    local_app_dir: "{{ playbook_dir }}/../APP"
     storage_account_name: "{{ lookup('env', 'AZURE_STORAGE_ACCOUNT') }}"
 
   tasks:
