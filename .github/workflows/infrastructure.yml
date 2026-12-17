@@ -198,6 +198,7 @@ jobs:
           systemctl is-active --quiet incidentinsight-api
           rm -f "$SETUP_PENDING"
           echo "API_SETUP_SUCCEEDED"
+          SCRIPT
 
           result="$(
             az vm run-command invoke \
