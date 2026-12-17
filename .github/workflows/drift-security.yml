@@ -36,6 +36,7 @@ jobs:
       TF_VAR_website_name: ${{ secrets.TF_WEBSITE_NAME }}
       TF_VAR_resource_group_name: ${{ secrets.TF_BACKEND_RESOURCE_GROUP }}
       TF_VAR_api_base_url: ${{ secrets.TF_API_BASE_URL }}
+      TF_VAR_network_config: ${{ secrets.TF_NETWORK_CONFIG }}
 
     defaults:
       run:

@@ -45,3 +45,15 @@ variable "api_base_url" {
   type        = string
   sensitive   = true
 }
+
+variable "network_config" {
+  description = "Private network addresses for the project."
+  sensitive   = true
+
+  type = object({
+    vnet_cidr       = string
+    api_subnet_cidr = string
+    web_subnet_cidr = string
+    api_private_ip  = string
+  })
+}

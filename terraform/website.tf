@@ -34,7 +34,7 @@ resource "azurerm_subnet" "website_integration" {
   name                 = "snet-website-integration"
   resource_group_name  = azurerm_resource_group.project.name
   virtual_network_name = azurerm_virtual_network.project.name
-  address_prefixes     = ["10.10.2.0/26"]
+  address_prefixes     = [var.network_config.web_subnet_cidr]
 
   delegation {
     name = "app-service-delegation"

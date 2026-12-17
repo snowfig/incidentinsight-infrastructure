@@ -2,14 +2,14 @@ resource "azurerm_virtual_network" "project" {
   name                = "vnet-incidentinsight"
   location            = "belgiumcentral"
   resource_group_name = azurerm_resource_group.project.name
-  address_space       = ["10.10.0.0/16"]
+  address_space       = [var.network_config.vnet_cidr]
 }
 
 resource "azurerm_subnet" "api" {
   name                 = "snet-api"
   resource_group_name  = azurerm_resource_group.project.name
   virtual_network_name = azurerm_virtual_network.project.name
-  address_prefixes     = ["10.10.1.0/24"]
+  address_prefixes     = [var.network_config.api_subnet_cidr]
   service_endpoints    = ["Microsoft.Storage"]
 }
 
@@ -46,7 +46,7 @@ resource "azurerm_network_security_group" "api" {
     protocol                   = "Tcp"
     source_port_range          = "*"
     destination_port_range     = "8001"
-    source_address_prefix      = "10.10.2.0/26"
+    source_address_prefix      = var.network_config.web_subnet_cidr
     destination_address_prefix = "*"
   }
 
@@ -72,7 +72,7 @@ resource "azurerm_network_interface" "api" {
     name                          = "internal"
     subnet_id                     = azurerm_subnet.api.id
     private_ip_address_allocation = "Static"
-    private_ip_address            = "10.10.1.4"
+    private_ip_address            = var.network_config.api_private_ip
     public_ip_address_id          = azurerm_public_ip.api.id
   }
 }
