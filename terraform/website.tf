@@ -15,6 +15,10 @@ resource "azurerm_linux_web_app" "website" {
 
   https_only = true
 
+  app_settings = {
+    SCM_DO_BUILD_DURING_DEPLOYMENT = "true"
+  }
+
   site_config {
     always_on = false
 
