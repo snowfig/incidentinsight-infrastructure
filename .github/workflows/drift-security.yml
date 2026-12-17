@@ -1,0 +1,198 @@
+name: Drift and security checks
+
+on:
+  schedule:
+    # Every 5 minutes
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: incidentinsight-terraform
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    # Azure authentication is configured in the personal repository.
+    if: github.repository == 'snowfig/incidentinsight-infrastructure'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_storage_account_name: ${{ vars.TF_STORAGE_ACCOUNT_NAME }}
+      TF_VAR_admin_cidr: ${{ vars.TF_ADMIN_CIDR }}
+      TF_VAR_location: ${{ vars.TF_LOCATION }}
+      TF_VAR_ssh_public_key_path: /tmp/incidentinsight_azure.pub
+
+    defaults:
+      run:
+        working-directory: terraform
+
+    steps:
+      - name: Check out infrastructure code
+        uses: actions/checkout@v4
+
+      - name: Sign in to Azure
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Prepare SSH public key
+        env:
+          SSH_PUBLIC_KEY: ${{ vars.TF_SSH_PUBLIC_KEY }}
+        run: |
+          test -n "$SSH_PUBLIC_KEY"
+          printf '%s\n' "$SSH_PUBLIC_KEY" > "$TF_VAR_ssh_public_key_path"
+
+      - name: Initialize remote backend
+        run: terraform init -input=false
+
+      - name: Check for infrastructure drift
+        run: |
+          set +e
+          terraform plan -refresh-only -detailed-exitcode -input=false -no-color
+          result=$?
+          set -e
+
+          if [ "$result" -eq 0 ]; then
+            echo "No drift detected."
+          elif [ "$result" -eq 2 ]; then
+            echo "::error::Infrastructure drift detected. Review this run's logs."
+            exit 1
+          else
+            echo "::error::Terraform could not complete the drift check."
+            exit 1
+          fi
+
+  security:
+    if: github.repository == 'snowfig/incidentinsight-infrastructure'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out infrastructure code
+        uses: actions/checkout@v4
+
+      - name: Scan Terraform configuration
+        uses: aquasecurity/trivy-action@0.36.0
+        with:
+          scan-type: config
+          scan-ref: terraform
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          format: table
+
+  report:
+    needs: [drift, security]
+    if: >-
+      always() &&
+      github.repository == 'snowfig/incidentinsight-infrastructure' &&
+      (needs.drift.result != 'success' || needs.security.result != 'success')
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      issues: write
+
+    steps:
+      - name: Create or update GitHub issue
+        uses: actions/github-script@v7
+        env:
+          DRIFT_RESULT: ${{ needs.drift.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+        with:
+          script: |
+            const marker = '<!-- incidentinsight-drift-security -->';
+            const title = 'IncidentInsight: drift or security check needs attention';
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = [
+              marker,
+              'The automated infrastructure checks need attention.',
+              '',
+              `- Drift check: **${process.env.DRIFT_RESULT}**`,
+              `- Security scan: **${process.env.SECURITY_RESULT}**`,
+              `- [Open the workflow run and detailed logs](${runUrl})`,
+              '',
+              'A failed check can mean a finding or an execution error. Review the logs to determine which.',
+              'The drift check does not apply infrastructure changes.'
+            ].join('\n');
+
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo,
+              state: 'open',
+              per_page: 100
+            });
+            const existing = issues.find(issue =>
+              !issue.pull_request && issue.body && issue.body.includes(marker)
+            );
+
+            if (existing) {
+              await github.rest.issues.update({
+                ...context.repo,
+                issue_number: existing.number,
+                body
+              });
+            } else {
+              await github.rest.issues.create({
+                ...context.repo,
+                title,
+                body
+              });
+            }
+
+      - name: Send email notification
+        if: always()
+        env:
+          EMAIL_FROM: ${{ secrets.ALERT_EMAIL_FROM }}
+          EMAIL_PASSWORD: ${{ secrets.ALERT_EMAIL_PASSWORD }}
+          EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+          DRIFT_RESULT: ${{ needs.drift.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import smtplib
+          from email.message import EmailMessage
+
+          sender = os.environ["EMAIL_FROM"]
+          recipient = os.environ["EMAIL_TO"]
+          password = os.environ["EMAIL_PASSWORD"]
+
+          if not sender or not recipient or not password:
+              raise SystemExit("One or more email secrets are missing.")
+
+          message = EmailMessage()
+          message["Subject"] = "IncidentInsight: infrastructure checks need attention"
+          message["From"] = sender
+          message["To"] = recipient
+          message.set_content(
+              "The IncidentInsight infrastructure checks need attention.\n\n"
+              f"Drift check: {os.environ['DRIFT_RESULT']}\n"
+              f"Security scan: {os.environ['SECURITY_RESULT']}\n\n"
+              f"Review the report and logs: {os.environ['RUN_URL']}\n\n"
+              "A failed check may indicate a finding or an execution error."
+          )
+
+          with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30) as server:
+              server.login(sender, password)
+              server.send_message(message)
+
+          print("Notification email sent.")
+          PY
