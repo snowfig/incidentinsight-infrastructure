@@ -34,18 +34,25 @@ jobs:
 
       - name: Initialize remote backend
         working-directory: terraform
-        run: terraform init
+        env:
+          BACKEND_RESOURCE_GROUP: ${{ secrets.TF_BACKEND_RESOURCE_GROUP }}
+          BACKEND_STORAGE_ACCOUNT: ${{ secrets.TF_BACKEND_STORAGE_ACCOUNT }}
+        run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=$BACKEND_RESOURCE_GROUP" \
+            -backend-config="storage_account_name=$BACKEND_STORAGE_ACCOUNT"
 
       - name: List managed resources
         working-directory: terraform
         run: terraform state list
-        
+
       - name: Test access to new state container
+        env:
+          BACKEND_STORAGE_ACCOUNT: ${{ secrets.TF_BACKEND_STORAGE_ACCOUNT }}
         run: |
           az storage blob list \
-            --account-name snowfig0977811tfstate \
+            --account-name "$BACKEND_STORAGE_ACCOUNT" \
             --container-name terraform-state \
             --auth-mode login \
             --query "[].name" \
             --output table
-

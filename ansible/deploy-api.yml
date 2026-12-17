@@ -6,8 +6,15 @@
   vars:
     app_dir: /opt/incidentinsight
     local_app_dir: "{{ playbook_dir }}/../../incidentinsight-application"
+    storage_account_name: "{{ lookup('env', 'AZURE_STORAGE_ACCOUNT') }}"
 
   tasks:
+    - name: Check that the storage account name is set
+      ansible.builtin.assert:
+        that:
+          - storage_account_name | length > 0
+        fail_msg: "Set AZURE_STORAGE_ACCOUNT before running this playbook."
+
     - name: Create the application directory
       ansible.builtin.file:
         path: "{{ app_dir }}"
@@ -45,7 +52,7 @@
           User=azureuser
           Group=azureuser
           WorkingDirectory={{ app_dir }}
-          Environment=AZURE_STORAGE_ACCOUNT=snowfig0977811
+          Environment=AZURE_STORAGE_ACCOUNT={{ storage_account_name }}
           Environment=AZURE_STORAGE_CONTAINER=incident-reports
           ExecStart={{ app_dir }}/.venv/bin/uvicorn api.app:app --host 0.0.0.0 --port 8001
           Restart=on-failure

@@ -56,6 +56,8 @@ jobs:
       TF_VAR_admin_cidr: ${{ vars.TF_ADMIN_CIDR }}
       TF_VAR_location: ${{ vars.TF_LOCATION }}
       TF_VAR_ssh_public_key_path: /tmp/incidentinsight_azure.pub
+      TF_VAR_website_name: ${{ secrets.TF_WEBSITE_NAME }}
+      TF_VAR_resource_group_name: ${{ secrets.TF_BACKEND_RESOURCE_GROUP }}
 
     defaults:
       run:
@@ -83,7 +85,13 @@ jobs:
           printf '%s\n' "$SSH_PUBLIC_KEY" > "$TF_VAR_ssh_public_key_path"
 
       - name: Initialize remote backend
-        run: terraform init -input=false
+        env:
+          BACKEND_RESOURCE_GROUP: ${{ secrets.TF_BACKEND_RESOURCE_GROUP }}
+          BACKEND_STORAGE_ACCOUNT: ${{ secrets.TF_BACKEND_STORAGE_ACCOUNT }}
+        run: |
+          terraform init -input=false \
+            -backend-config="resource_group_name=$BACKEND_RESOURCE_GROUP" \
+            -backend-config="storage_account_name=$BACKEND_STORAGE_ACCOUNT"
 
       - name: Create Terraform plan
         run: terraform plan -input=false -no-color -out=tfplan

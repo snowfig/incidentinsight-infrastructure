@@ -8,7 +8,7 @@ resource "azurerm_service_plan" "website" {
 }
 
 resource "azurerm_linux_web_app" "website" {
-  name                      = "incidentinsight-web-snowfig0977811"
+  name                      = var.website_name
   resource_group_name       = azurerm_resource_group.project.name
   location                  = "belgiumcentral"
   service_plan_id           = azurerm_service_plan.website.id

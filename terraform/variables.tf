@@ -1,7 +1,6 @@
 variable "resource_group_name" {
   description = "Name of the Azure resource group for IncidentInsight."
   type        = string
-  default     = "rg-incidentinsight"
 }
 
 variable "location" {
@@ -34,4 +33,9 @@ variable "ssh_public_key_path" {
   description = "Path to the SSH public key used for the API VM."
   type        = string
   default     = "~/.ssh/incidentinsight_azure.pub"
+}
+
+variable "website_name" {
+  description = "Name of the existing Azure App Service website."
+  type        = string
 }
