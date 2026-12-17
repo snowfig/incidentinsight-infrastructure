@@ -18,6 +18,7 @@ resource "azurerm_linux_web_app" "website" {
 
   app_settings = {
     SCM_DO_BUILD_DURING_DEPLOYMENT = "true"
+    API_BASE_URL                   = var.api_base_url
   }
 
   site_config {

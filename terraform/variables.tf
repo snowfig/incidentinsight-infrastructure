@@ -39,3 +39,9 @@ variable "website_name" {
   description = "Name of the existing Azure App Service website."
   type        = string
 }
+
+variable "api_base_url" {
+  description = "Private URL of the IncidentInsight API."
+  type        = string
+  sensitive   = true
+}
