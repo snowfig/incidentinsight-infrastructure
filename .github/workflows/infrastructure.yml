@@ -153,10 +153,20 @@ jobs:
           #!/bin/bash
           set -euo pipefail
 
-          if systemctl cat incidentinsight-api >/dev/null 2>&1; then
-            echo "API_SERVICE_ALREADY_CONFIGURED"
-            exit 0
+          SETUP_PENDING="/var/lib/incidentinsight-setup-pending"
+
+          if [ ! -e "$SETUP_PENDING" ] && \
+             systemctl cat incidentinsight-api >/dev/null 2>&1; then
+            if systemctl is-active --quiet incidentinsight-api; then
+              echo "API_SERVICE_ALREADY_CONFIGURED"
+              exit 0
+            fi
+
+            echo "API service exists but is not active."
+            exit 1
           fi
+
+          touch "$SETUP_PENDING"
 
           export AZURE_STORAGE_ACCOUNT="$1"
           WORK_DIR="$(mktemp -d)"
@@ -186,8 +196,8 @@ jobs:
             "$WORK_DIR/ansible/deploy-api.yml"
 
           systemctl is-active --quiet incidentinsight-api
+          rm -f "$SETUP_PENDING"
           echo "API_SETUP_SUCCEEDED"
-          SCRIPT
 
           result="$(
             az vm run-command invoke \
