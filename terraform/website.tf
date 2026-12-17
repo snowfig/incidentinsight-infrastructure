@@ -4,14 +4,15 @@ resource "azurerm_service_plan" "website" {
   location            = "belgiumcentral"
 
   os_type  = "Linux"
-  sku_name = "F1"
+  sku_name = "B1"
 }
 
 resource "azurerm_linux_web_app" "website" {
-  name                = "incidentinsight-web-snowfig0977811"
-  resource_group_name = azurerm_resource_group.project.name
-  location            = "belgiumcentral"
-  service_plan_id     = azurerm_service_plan.website.id
+  name                      = "incidentinsight-web-snowfig0977811"
+  resource_group_name       = azurerm_resource_group.project.name
+  location                  = "belgiumcentral"
+  service_plan_id           = azurerm_service_plan.website.id
+  virtual_network_subnet_id = azurerm_subnet.website_integration.id
 
   https_only = true
 
@@ -24,6 +25,25 @@ resource "azurerm_linux_web_app" "website" {
 
     application_stack {
       python_version = "3.12"
+    }
+  }
+}
+
+resource "azurerm_subnet" "website_integration" {
+  name                 = "snet-website-integration"
+  resource_group_name  = azurerm_resource_group.project.name
+  virtual_network_name = azurerm_virtual_network.project.name
+  address_prefixes     = ["10.10.2.0/26"]
+
+  delegation {
+    name = "app-service-delegation"
+
+    service_delegation {
+      name = "Microsoft.Web/serverFarms"
+
+      actions = [
+        "Microsoft.Network/virtualNetworks/subnets/action"
+      ]
     }
   }
 }
