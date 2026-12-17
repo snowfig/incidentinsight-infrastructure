@@ -127,7 +127,7 @@ jobs:
       - name: Apply terraform plan
         run: terraform apply -input=false -no-color tfplan
 
-      - name: Set up API on second VM if needed
+      - name: Set up and check both API VMs
         working-directory: .
         env:
           RESOURCE_GROUP: ${{ secrets.TF_BACKEND_RESOURCE_GROUP }}
@@ -135,10 +135,10 @@ jobs:
         run: |
           set -euo pipefail
 
-          VM_NAME="$(python3 -c '
+          PRIMARY_VM="$(python3 -c '
           import json, os
-          print(json.loads(os.environ["TF_VAR_resource_names"])["api_vm"] + "-2")
-          ')"
+          print(json.loads(os.environ["TF_VAR_resource_names"])["api_vm"])
+          ')"      
 
           test -n "$RESOURCE_GROUP"
           test -n "$STORAGE_ACCOUNT"
@@ -154,10 +154,15 @@ jobs:
           set -euo pipefail
 
           SETUP_PENDING="/var/lib/incidentinsight-setup-pending"
+          check_reports() {
+            python3 -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8001/reports", timeout=30).read()'
+          }
+
 
           if [ ! -e "$SETUP_PENDING" ] && \
              systemctl cat incidentinsight-api >/dev/null 2>&1; then
             if systemctl is-active --quiet incidentinsight-api; then
+              check_reports
               echo "API_SERVICE_ALREADY_CONFIGURED"
               exit 0
             fi
@@ -196,10 +201,13 @@ jobs:
             "$WORK_DIR/ansible/deploy-api.yml"
 
           systemctl is-active --quiet incidentinsight-api
+          check_reports
           rm -f "$SETUP_PENDING"
           echo "API_SETUP_SUCCEEDED"
           SCRIPT
 
+
+          for VM_NAME in "$PRIMARY_VM" "${PRIMARY_VM}-2"; do
           result="$(
             az vm run-command invoke \
               --resource-group "$RESOURCE_GROUP" \
@@ -220,4 +228,5 @@ jobs:
             echo "$result"
             exit 1
           fi
+          done
   
