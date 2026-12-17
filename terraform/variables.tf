@@ -72,3 +72,9 @@ variable "resource_names" {
     website_plan   = string
   })
 }
+
+variable "lb_private_ip" {
+  description = "Private IP address for the API load balancer."
+  type        = string
+  sensitive   = true
+}

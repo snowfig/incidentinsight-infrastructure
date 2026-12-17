@@ -7,7 +7,8 @@ resource "azurerm_lb" "api" {
   frontend_ip_configuration {
     name                          = "api-frontend"
     subnet_id                     = azurerm_subnet.api.id
-    private_ip_address_allocation = "Dynamic"
+    private_ip_address_allocation = "Static"
+    private_ip_address            = var.lb_private_ip
   }
 }
 
