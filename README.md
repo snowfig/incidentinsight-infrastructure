@@ -7,7 +7,7 @@ The website runs on Azure App Service. Two API virtual machines sit behind an in
 ![IncidentInsight website](images/website.png)
 
 
-![IncidentInsight infrastructure diagram](images/architecture.png)
+![IncidentInsight infrastructure diagram](images/diagram.png)
 
 ## HOW TO:
 
